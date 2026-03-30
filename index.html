@@ -184,6 +184,12 @@
     .btn.del { color: var(--accent2); }
     .btn.del:hover { background: rgba(255,60,110,0.08); }
 
+    .btn.sci {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .btn.sci:hover { background: rgba(200,255,0,0.04); }
+
     /* Footer */
     .footer {
       padding: 14px 20px;
@@ -222,26 +228,36 @@
       <div class="accent-bar"></div>
       <div class="grid">
         <!-- Row 1 -->
+        <button class="btn sci" data-sci="sin">sin</button>
+        <button class="btn sci" data-sci="cos">cos</button>
+        <button class="btn sci" data-sci="tan">tan</button>
         <button class="btn action" data-action="clear">AC</button>
+        <!-- Row 2 -->
+        <button class="btn sci" data-sci="log">log</button>
+        <button class="btn sci" data-sci="ln">ln</button>
+        <button class="btn sci" data-sci="sqrt">√</button>
         <button class="btn action" data-action="sign">+/−</button>
+        <!-- Row 3 -->
+        <button class="btn sci" data-sci="pow">xʸ</button>
         <button class="btn action" data-action="percent">%</button>
         <button class="btn op" data-op="÷">÷</button>
-        <!-- Row 2 -->
+        <button class="btn action" data-action="backspace" style="color: var(--accent2);">⌫</button>
+        <!-- Row 4 -->
         <button class="btn" data-num="7">7</button>
         <button class="btn" data-num="8">8</button>
         <button class="btn" data-num="9">9</button>
         <button class="btn op" data-op="×">×</button>
-        <!-- Row 3 -->
+        <!-- Row 5 -->
         <button class="btn" data-num="4">4</button>
         <button class="btn" data-num="5">5</button>
         <button class="btn" data-num="6">6</button>
         <button class="btn op" data-op="−">−</button>
-        <!-- Row 4 -->
+        <!-- Row 6 -->
         <button class="btn" data-num="1">1</button>
         <button class="btn" data-num="2">2</button>
         <button class="btn" data-num="3">3</button>
         <button class="btn op" data-op="+">+</button>
-        <!-- Row 5 -->
+        <!-- Row 7 -->
         <button class="btn zero" data-num="0">0</button>
         <button class="btn" data-num=".">.</button>
         <button class="btn eq" data-action="eq">=</button>
@@ -265,6 +281,7 @@
     let stored = null;
     let op = null;
     let fresh = false; // next digit replaces current
+    let sciOp = null;  // pending scientific operation
 
     function setScreen(val) {
       current = String(val);
@@ -301,6 +318,33 @@
       render();
     }
 
+    function applySciOp() {
+      if (sciOp === null) return;
+      const x = parseFloat(current);
+      let r;
+      switch(sciOp) {
+        case 'sin': r = Math.sin(x * Math.PI / 180); break;
+        case 'cos': r = Math.cos(x * Math.PI / 180); break;
+        case 'tan': r = Math.tan(x * Math.PI / 180); break;
+        case 'log': r = x > 0 ? Math.log10(x) : 'Error'; break;
+        case 'ln': r = x > 0 ? Math.log(x) : 'Error'; break;
+        case 'sqrt': r = x >= 0 ? Math.sqrt(x) : 'Error'; break;
+      }
+      current = r === 'Error' ? 'Error' : String(+r.toFixed(10));
+      history.textContent = sciOp + '(' + x + ') =';
+      sciOp = null;
+      fresh = true;
+      render();
+    }
+
+    function applyPow() {
+      const base = parseFloat(current);
+      stored = base;
+      op = '^';
+      history.textContent = base + '^';
+      fresh = true;
+    }
+
     document.querySelectorAll('[data-num]').forEach(btn => {
       btn.addEventListener('click', () => inputDigit(btn.dataset.num));
     });
@@ -315,6 +359,19 @@
       });
     });
 
+    // Scientific operations
+    document.querySelectorAll('[data-sci]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const sci = btn.dataset.sci;
+        if (sci === 'pow') {
+          applyPow();
+        } else {
+          sciOp = sci;
+          applySciOp();
+        }
+      });
+    });
+
     document.querySelectorAll('[data-action]').forEach(btn => {
       btn.addEventListener('click', () => {
         const a = btn.dataset.action;
@@ -324,10 +381,21 @@
         }
         if (a === 'sign') { current = String(-parseFloat(current)); render(); }
         if (a === 'percent') { current = String(parseFloat(current) / 100); render(); }
+        if (a === 'backspace') {
+          current = current.length > 1 ? current.slice(0,-1) : '0';
+          render();
+        }
         if (a === 'eq') {
           if (op && stored !== null) {
-            history.textContent = stored + ' ' + op + ' ' + current + ' =';
-            applyOp();
+            if (op === '^') {
+              const base = parseFloat(stored);
+              const exp = parseFloat(current);
+              current = String(+Math.pow(base, exp).toFixed(10));
+              history.textContent = stored + '^' + current + ' =';
+            } else {
+              history.textContent = stored + ' ' + op + ' ' + current + ' =';
+              applyOp();
+            }
             stored = null; op = null; fresh = true;
           }
         }
@@ -343,11 +411,15 @@
       if (e.key === '*') document.querySelector('[data-op="×"]').click();
       if (e.key === '/') { e.preventDefault(); document.querySelector('[data-op="÷"]').click(); }
       if (e.key === 'Enter' || e.key === '=') document.querySelector('[data-action="eq"]').click();
-      if (e.key === 'Backspace') {
-        current = current.length > 1 ? current.slice(0,-1) : '0';
-        render();
-      }
+      if (e.key === 'Backspace') document.querySelector('[data-action="backspace"]').click();
       if (e.key === 'Escape') document.querySelector('[data-action="clear"]').click();
+      if (e.key.toLowerCase() === 's') document.querySelector('[data-sci="sin"]').click();
+      if (e.key.toLowerCase() === 'c') document.querySelector('[data-sci="cos"]').click();
+      if (e.key.toLowerCase() === 't') document.querySelector('[data-sci="tan"]').click();
+      if (e.key.toLowerCase() === 'l') document.querySelector('[data-sci="log"]').click();
+      if (e.key.toLowerCase() === 'n') document.querySelector('[data-sci="ln"]').click();
+      if (e.key.toLowerCase() === 'r') document.querySelector('[data-sci="sqrt"]').click();
+      if (e.key === '^') document.querySelector('[data-sci="pow"]').click();
     });
   </script>
 </body>
